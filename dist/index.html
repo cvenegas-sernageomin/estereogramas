@@ -1345,11 +1345,17 @@ function dipVector(dd, dip) {
  *
  *  Dos planos que se cortan tienen DOS planos bisectores, perpendiculares entre
  *  sí, y los dos contienen el eje de pliegue. El axial es el que bisecta el
- *  ángulo interlimbo, y eso se construye con las líneas de máxima pendiente: la
- *  bisectriz de las dos líneas de máxima pendiente yace en el plano axial (es la
- *  traza axial descendiendo desde la charnela). Bisectar los POLOS —que es lo que
+ *  ángulo interlimbo, que se mide en el plano PERPENDICULAR AL EJE: a cada línea
+ *  de máxima pendiente se le resta su componente a lo largo del eje, se normaliza
+ *  y recién entonces se suman. Sumarlas sin proyectar sólo bisecta si el eje es
+ *  horizontal o los manteos son iguales: con limbos 106/63 y 323/50 (rumbo/manteo)
+ *  el plano quedaba a 36,5° de uno y 38,9° del otro. Bisectar los POLOS —que es lo que
  *  hacía antes— entrega la otra bisectriz: para un antiforme de limbos 30°E y
  *  30°W daba un plano axial horizontal, cuando es vertical.
+ *
+ *  Si la línea de máxima pendiente de un limbo coincide con el eje (p. ej. dos
+ *  limbos verticales), su proyección es nula y no hay cómo elegir entre las dos
+ *  bisectrices: devuelve sólo el eje, con axial y otro en null.
  *
  *  Devuelve las dos bisectrices. Cuál es la axial depende de dónde está el núcleo
  *  del pliegue, y eso no se puede saber sólo con dos actitudes: la construcción
@@ -1359,13 +1365,16 @@ function planosBisectores(dd1, dip1, dd2, dip2) {
   const n1 = ddDipToNormal(dd1, dip1), n2 = ddDipToNormal(dd2, dip2);
   const eje = crossNormalize(n1, n2);
   if (!eje) return null;                          // limbos paralelos
-  const d1 = dipVector(dd1, dip1), d2 = dipVector(dd2, dip2);
-  const suma = [d1[0] + d2[0], d1[1] + d2[1], d1[2] + d2[2]];
-  const largo = Math.sqrt(suma[0] ** 2 + suma[1] ** 2 + suma[2] ** 2);
-  if (largo < 1e-9) return null;                  // dos limbos horizontales opuestos
-  const bis = [suma[0] / largo, suma[1] / largo, suma[2] / largo];
-  const nAxial = crossNormalize(eje, bis);
-  if (!nAxial) return null;                       // bisectriz paralela al eje
+  // Línea de máxima pendiente sin su componente a lo largo del eje, unitaria.
+  const perpAlEje = (d) => {
+    const k = d[0] * eje[0] + d[1] * eje[1] + d[2] * eje[2];
+    const v = [d[0] - k * eje[0], d[1] - k * eje[1], d[2] - k * eje[2]];
+    const largo = Math.sqrt(v[0] ** 2 + v[1] ** 2 + v[2] ** 2);
+    return largo < 1e-6 ? null : [v[0] / largo, v[1] / largo, v[2] / largo];
+  };
+  const u1 = perpAlEje(dipVector(dd1, dip1)), u2 = perpAlEje(dipVector(dd2, dip2));
+  const nAxial = u1 && u2 && crossNormalize(eje, [u1[0] + u2[0], u1[1] + u2[1], u1[2] + u2[2]]);
+  if (!nAxial) return { axial: null, otro: null, eje };
   const nOtro = crossNormalize(eje, nAxial);      // el otro bisector, perpendicular
   const comoPlano = (n) => {
     const [dd, dip] = normalToDdDip(n);
@@ -2570,8 +2579,8 @@ function StereonetPanel({ group, highlighted, setRef, onToggleUsar, selectedId, 
 
 // ═══════════════════════════════════════════════════════════════
 // BUSCADOR DE PLANO AXIAL — dados dos limbos (grupos), calcula el
-// plano axial (bisectriz de los polos) y el eje de pliegue (línea
-// de intersección de los dos limbos).
+// plano axial (bisectriz del ángulo interlimbo) y el eje de pliegue
+// (línea de intersección de los dos limbos).
 // ═══════════════════════════════════════════════════════════════
 const selectStyle = {
   padding: "6px 8px", fontSize: 12.5, border: `1px solid ${T.inputBd}`,
@@ -2657,7 +2666,9 @@ function AxialPlaneFinder({ groups }) {
             <div><span style={{ color: T.accent }}>■</span> Limbo 1: {labelFor(g1)}</div>
             <div><span style={{ color: "#2E8B7A" }}>■</span> Limbo 2: {labelFor(g2)}</div>
             <div style={{ marginTop: 6 }}>
-              <span style={{ color: T.danger }}>■</span> Plano axial — Rumbo {fmtAz(axial.strike)}° · Manteo {fmt(axial.dip)}° · DD {fmtAz(axial.dd)}°
+              <span style={{ color: T.danger }}>■</span> Plano axial — {axial
+                ? <>Rumbo {fmtAz(axial.strike)}° · Manteo {fmt(axial.dip)}° · DD {fmtAz(axial.dd)}°</>
+                : "indeterminado: el eje coincide con la línea de máxima pendiente de un limbo"}
             </div>
             <div>
               <span style={{ color: T.danger }}>●</span> Eje de pliegue — Trend {fmtAz(axis.trend)}° · Plunge {fmt(axis.plunge)}°
@@ -2671,12 +2682,12 @@ function AxialPlaneFinder({ groups }) {
         </div>
       )}
 
-      {!sameGroup && bis && (
+      {!sameGroup && axial && (
         <div style={{ fontSize: 11.5, color: T.text3, marginTop: 8, fontFamily: SANS }}>
-          El plano axial sale de la bisectriz de las dos líneas de máxima pendiente, que es la que
-          bisecta el ángulo interlimbo. Dos limbos tienen siempre <b>dos</b> planos bisectores
-          perpendiculares entre sí, y los dos contienen el eje; con sólo las actitudes no se sabe
-          dónde está el núcleo del pliegue. El que se muestra es el correcto para pliegues rectos o
+          El plano axial contiene el eje y bisecta el ángulo interlimbo, medido en el plano
+          perpendicular al eje: forma el mismo ángulo con ambos limbos. Dos limbos tienen siempre{" "}
+          <b>dos</b> planos bisectores perpendiculares entre sí, y los dos contienen el eje; con sólo
+          las actitudes no se sabe dónde está el núcleo del pliegue. El que se muestra es el correcto para pliegues rectos o
           inclinados; en un pliegue <b>recumbente</b> el axial es la otra bisectriz.
         </div>
       )}

@@ -119,8 +119,10 @@ Sección independiente (cruza dos grupos, no vive dentro de una tarjeta): elige 
 "Limbo 1" y "Limbo 2" y calcula:
 - **Eje de pliegue** — línea de intersección de los dos limbos (`normalize(n1×n2)`), como
   trend/plunge.
-- **Plano axial** — el que contiene el eje y la **bisectriz de las dos líneas de máxima pendiente**,
-  que es la que bisecta el ángulo interlimbo.
+- **Plano axial** — el que contiene el eje y **bisecta el ángulo interlimbo**, medido en el plano
+  perpendicular al eje: a cada línea de máxima pendiente se le resta su componente a lo largo del
+  eje, se normaliza y se suman. Forma el mismo ángulo con ambos limbos. Si el eje coincide con la
+  línea de máxima pendiente de un limbo (p. ej. dos limbos verticales), se informa sólo el eje.
 
   Dos limbos tienen siempre **dos** planos bisectores, perpendiculares entre sí, y los dos contienen
   el eje. Cuál es el axial depende de dónde esté el núcleo del pliegue, y eso no se sabe sólo con
@@ -132,6 +134,11 @@ Sección independiente (cruza dos grupos, no vive dentro de una tarjeta): elige 
   un antiforme de limbos 30°E y 30°W daba un plano axial **horizontal**, cuando es vertical; para
   70°E/20°W daba 25°E en vez de 65°W. Contrastado contra un cálculo independiente de la bisectriz en
   la sección vertical (trigonometría plana, sin polos ni productos cruz) en ocho pliegues sintéticos.
+
+  Hasta diciembre de 2026 las líneas de máxima pendiente se sumaban **sin proyectarlas** al plano
+  perpendicular al eje, lo que sólo es exacto con eje horizontal o manteos iguales: con limbos
+  106/63 y 323/50 (rumbo/manteo) el plano quedaba a 36,5° de uno y 38,9° del otro; ahora, a 37,7°
+  de ambos.
 
 ## Uso
 
